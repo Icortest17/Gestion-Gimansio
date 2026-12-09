@@ -6,11 +6,16 @@ export const getCredenciales = () => ({
     password: process.env.APP_PASSWORD || "",
 });
 
-/** Token de sesión derivado de las credenciales: si se cambia la contraseña, todas las sesiones caducan. */
+/**
+ * Token de sesión: HMAC-SHA256 de las credenciales con un secreto del servidor.
+ * Si se cambia la contraseña o SESSION_SECRET, todas las sesiones abiertas caducan.
+ */
 export async function sessionToken(user: string, password: string) {
-    const data = new TextEncoder().encode(`indesport:${user}:${password}`);
-    const hash = await crypto.subtle.digest("SHA-256", data);
-    return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, "0")).join("");
+    const enc = new TextEncoder();
+    const secret = process.env.SESSION_SECRET || `indesport-session:${password}`;
+    const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const sig = await crypto.subtle.sign("HMAC", key, enc.encode(`${user.toLowerCase()}:${password}`));
+    return Array.from(new Uint8Array(sig)).map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
 /** Comparación en tiempo constante para no filtrar información por tiempos de respuesta. */
