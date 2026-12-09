@@ -2,9 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, History, Users, ShieldCheck, LogOut, Menu, X, TrendingUp, Contact } from "lucide-react";
+import { LayoutDashboard, History, Users, ShieldCheck, LogOut, Menu, X, TrendingUp, Contact, BookOpen } from "lucide-react";
 import { useState, useEffect } from "react";
-import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 const menuItems = [
@@ -13,6 +12,7 @@ const menuItems = [
     { name: "Gastos", href: "/gastos", icon: TrendingUp },
     { name: "Agenda", href: "/agenda", icon: Contact },
     { name: "Historial", href: "/historial", icon: History },
+    { name: "Wiki", href: "/wiki", icon: BookOpen },
 ];
 
 export function Sidebar() {
@@ -24,7 +24,12 @@ export function Sidebar() {
         setMounted(true);
     }, []);
 
-    if (!mounted) return null;
+    if (!mounted || pathname === "/login") return null;
+
+    const handleLogout = async () => {
+        await fetch("/api/auth/logout", { method: "POST" });
+        window.location.href = "/login";
+    };
 
     return (
         <>
@@ -81,9 +86,16 @@ export function Sidebar() {
                     })}
                 </nav>
 
-                {/* Bottom Section - Empty or Minimal as session is managed externally */}
-                <div className="p-4 border-t border-zinc-900 opacity-20 hover:opacity-100 transition-opacity">
-                    <p className="text-[10px] text-zinc-500 text-center uppercase tracking-widest">Indesport v2.0</p>
+                {/* Bottom Section */}
+                <div className="p-4 border-t border-zinc-900 space-y-3">
+                    <button
+                        onClick={handleLogout}
+                        className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-zinc-500 hover:text-white hover:bg-zinc-900 transition-colors"
+                    >
+                        <LogOut size={20} />
+                        <span className="font-medium">Cerrar sesión</span>
+                    </button>
+                    <p className="text-[10px] text-zinc-700 text-center uppercase tracking-widest">Indesport v2.1</p>
                 </div>
             </div>
 

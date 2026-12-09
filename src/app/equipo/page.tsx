@@ -71,7 +71,7 @@ export default function EquipoPage() {
         // 3. Cargar alumnos para calcular comisiones
         const { data: alumnos, error: alumnosError } = await supabase
             .from("perfiles_alumnos")
-            .select("entrenador_id, precio_mensual");
+            .select("entrenador_id, precio_mensual, fecha_baja");
 
         if (alumnosError) {
             console.error("Error cargando alumnos para comisiones:", alumnosError);
@@ -82,7 +82,11 @@ export default function EquipoPage() {
 
         // 4. Mapear datos
         const enrichedCoaches = coaches?.map(coach => {
-            const myAlumnos = alumnos?.filter(a => a.entrenador_id === coach.id) || [];
+            // Solo alumnos activos (sin baja o con baja futura) cuentan para el sueldo proyectado
+            const hoy = new Date().toISOString().split("T")[0];
+            const myAlumnos = alumnos?.filter(a =>
+                a.entrenador_id === coach.id && (!a.fecha_baja || a.fecha_baja > hoy)
+            ) || [];
             const count = myAlumnos.length;
             const comisionBase = coach.porcentaje_comision || 0;
 

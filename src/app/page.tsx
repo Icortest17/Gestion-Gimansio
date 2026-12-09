@@ -2,7 +2,7 @@
 
 export const dynamic = "force-dynamic";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Search, CreditCard, Loader2, MoreVertical, Trash, Pencil, Sparkles } from "lucide-react";
 import { NuevoAlumnoModal } from "@/components/NuevoAlumnoModal";
@@ -15,6 +15,7 @@ import { Database } from "@/types/database.types";
 import { getMesActual, getStartAndEndOfMonth, generateListMonths } from "@/lib/utils-pagos";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { KpiStats } from "@/components/KpiStats";
+import { asegurarDisciplinasCatalogo } from "@/lib/disciplinas-catalogo";
 import {
   Table,
   TableBody,
@@ -52,6 +53,8 @@ export default function Home() {
   const [filterDisciplina, setFilterDisciplina] = useState("Todos");
   const [filterEntrenador, setFilterEntrenador] = useState("Todos");
   const [isSyncing, setIsSyncing] = useState(false);
+  // Ref (no estado) para que dos cargas seguidas no lancen la automatización a la vez
+  const syncingRef = useRef(false);
   const [mesActualStr, setMesActualStr] = useState<string>(getMesActual());
 
   const mesesDisponibles = generateListMonths();
@@ -63,34 +66,43 @@ export default function Home() {
   async function loadData() {
     setLoading(true);
     try {
-      // 1. Cargar Disciplinas para filtros
-      const { data: dData } = await supabase.from("disciplinas").select("*").order("nombre");
-      if (dData) setDisciplinas(dData);
-
       const { start: startOfMonth, end: endOfMonth } = getStartAndEndOfMonth(mesActualStr);
 
-      // 3. Cargar Alumnos (con orden para la tabla) y filtrar los que entraron después de este mes
-      const { data: alumnosData, error: alError } = await supabase
-        .from("perfiles_alumnos")
-        .select("*")
-        .order("nombre_completo");
+      // 1. Disciplinas, alumnos y pagos del mes en paralelo (antes eran consultas secuenciales)
+      const [
+        { data: dData },
+        { data: alumnosData, error: alError },
+        { data: pagosData, error: pgError },
+      ] = await Promise.all([
+        supabase.from("disciplinas").select("*").order("nombre"),
+        supabase.from("perfiles_alumnos").select("*").order("nombre_completo"),
+        supabase.from("registro_pagos").select("*").eq("mes_correspondiente", mesActualStr),
+      ]);
+
+      if (dData) {
+        setDisciplinas(dData);
+        if (await asegurarDisciplinasCatalogo(dData)) {
+          const { data: refreshed } = await supabase.from("disciplinas").select("*").order("nombre");
+          if (refreshed) setDisciplinas(refreshed);
+        }
+      }
 
       if (alError) throw new Error(`Alumnos: ${alError.message}`);
+      if (pgError) throw new Error(`Pagos: ${pgError.message}`);
 
       // Filtrar para no mostrar alumnos que se dieron de alta en un mes posterior al seleccionado
       const alumnosFiltrados = (alumnosData || []).filter(a => {
-        if (!a.fecha_ingreso) return true;
-
-        // 1. Ocultar si la fecha de ingreso es posterior al final del mes seleccionado
-        if (a.fecha_ingreso > endOfMonth) return false;
-
         const esRecurrente = (a as any).es_recurrente !== false; // Default true
         const estaActivo = (a as any).activo !== false; // Default true
-        const fechaBaja = (a as any).fecha_baja;
 
-        // 2. Si no es activo o tiene fecha de baja anterior/igual a este mes, no lo mostramos
+        // 1. Bajas: se comprueban antes que nada (también para alumnos sin fecha de ingreso)
         if (!estaActivo) return false;
-        if (fechaBaja && fechaBaja <= startOfMonth) return false;
+        if (a.fecha_baja && a.fecha_baja <= startOfMonth) return false;
+
+        if (!a.fecha_ingreso) return true;
+
+        // 2. Ocultar si la fecha de ingreso es posterior al final del mes seleccionado
+        if (a.fecha_ingreso > endOfMonth) return false;
 
         // 3. Si es recurrente, se muestra siempre desde su fecha de ingreso
         if (esRecurrente) return true;
@@ -100,13 +112,6 @@ export default function Home() {
       });
       setAlumnos(alumnosFiltrados);
 
-      // 4. Cargar Pagos del mes
-      const { data: pagosData, error: pgError } = await supabase
-        .from("registro_pagos")
-        .select("*")
-        .eq("mes_correspondiente", mesActualStr);
-
-      if (pgError) throw new Error(`Pagos: ${pgError.message}`);
       const currentPagos = pagosData || [];
       setPagosMesActual(currentPagos);
 
@@ -124,8 +129,8 @@ export default function Home() {
         setGastosMesActual(gastosData || []);
       }
 
-      // 6. Sincronizar con Agenda (Contactos históricos)
-      await syncWithAgenda(alumnosData || []);
+      // 6. Sincronizar con Agenda en segundo plano (no bloquea la carga de la tabla)
+      void syncWithAgenda(alumnosData || []);
     } catch (err: any) {
       console.error("Error Dashboard:", err.message);
     } finally {
@@ -134,7 +139,8 @@ export default function Home() {
   }
 
   async function checkAndApplyAutomation(alumnos: Alumno[], pagos: Pago[]) {
-    if (isSyncing) return;
+    if (syncingRef.current) return;
+    syncingRef.current = true;
     setIsSyncing(true);
     try {
       const { data: registro } = await supabase
@@ -239,6 +245,7 @@ export default function Home() {
     } catch (e) {
       console.error("Error in automation engine:", e);
     } finally {
+      syncingRef.current = false;
       setIsSyncing(false);
     }
   }
