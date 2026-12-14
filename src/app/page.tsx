@@ -147,7 +147,7 @@ export default function Home() {
         .from("registro_automatizacion")
         .select("*")
         .eq("mes_año", mesActualStr)
-        .single();
+        .maybeSingle(); // sin fila = mes aún no procesado (evita un 406 en consola)
 
       if (!registro) {
         // Marcamos el mes como procesado INMEDIATAMENTE para bloquear otras ejecuciones
