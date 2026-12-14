@@ -18,14 +18,16 @@ Aplicación de gestión económica del gimnasio Indesport (Next.js 16 + Supabase
 
 | Variable | Uso |
 |----------|-----|
-| `NEXT_PUBLIC_SUPABASE_URL` / `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Conexión a Supabase. |
+| `SUPABASE_URL` | URL del proyecto de Supabase (solo servidor). |
+| `SUPABASE_SERVICE_ROLE_KEY` | Clave secreta de Supabase (solo servidor). El navegador nunca la ve: todas las consultas pasan por `/api/db`, que exige sesión. |
+| `SUPABASE_ANON_KEY` | Clave pública, solo como respaldo si falta la secreta. |
 | `APP_USER` / `APP_PASSWORD` | Credenciales de acceso a la app. Si faltan, nadie puede entrar. Cambiar la contraseña cierra todas las sesiones. |
 
 ## Disciplinas de la Wiki
 
 Las fichas viven en `src/lib/disciplinas-catalogo.ts`. Si una disciplina del catálogo no existe en la tabla
 `disciplinas`, la app la crea automáticamente la primera vez que se abre (una sola vez por navegador).
-También puede crearse a mano con `supabase/migrations/20261209_taekwondo_itf.sql`.
+La base de datos se crea con `supabase/migrations/20261214_esquema_completo.sql` (tablas, Taekwondo ITF y seguridad RLS).
 
 ## Desarrollo
 
