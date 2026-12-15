@@ -37,5 +37,7 @@ alter table public.productos_material enable row level security;
 alter table public.ventas_material enable row level security;
 revoke all on public.productos_material from anon, authenticated;
 revoke all on public.ventas_material from anon, authenticated;
+grant all on public.productos_material to service_role;
+grant all on public.ventas_material to service_role;
 
 notify pgrst, 'reload schema';
