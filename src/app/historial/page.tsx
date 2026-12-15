@@ -25,10 +25,12 @@ type Pago = Database["public"]["Tables"]["registro_pagos"]["Row"] & {
 };
 
 type Gasto = Database["public"]["Tables"]["gastos"]["Row"];
+type VentaMaterial = Database["public"]["Tables"]["ventas_material"]["Row"];
 
 export default function HistorialPage() {
     const [pagos, setPagos] = useState<Pago[]>([]);
     const [gastos, setGastos] = useState<Gasto[]>([]);
+    const [ventas, setVentas] = useState<VentaMaterial[]>([]);
     const [loading, setLoading] = useState(true);
     const [searchTerm, setSearchTerm] = useState("");
     const [selectedMes, setSelectedMes] = useState<string | null>(null);
@@ -46,7 +48,14 @@ export default function HistorialPage() {
                 .select("*")
                 .order("fecha_gasto", { ascending: false });
 
+            // Ventas de material (si la tabla aún no existe, se ignora)
+            const { data: ventasData, error: ventasError } = await supabase
+                .from("ventas_material")
+                .select("*")
+                .order("fecha_venta", { ascending: false });
+
             if (pagosData) setPagos(pagosData as any);
+            if (ventasData && !ventasError) setVentas(ventasData);
             if (gastosData) setGastos(gastosData);
             setLoading(false);
         }
@@ -84,6 +93,15 @@ export default function HistorialPage() {
         resumenMensual[mes].gastos += Number(gasto.monto);
     });
 
+    // Añadir venta de material a los ingresos del mes en que se vendió
+    ventas.forEach(venta => {
+        const mes = getMesFromGasto(venta.fecha_venta);
+        if (!resumenMensual[mes]) {
+            resumenMensual[mes] = { mes, ingresos: 0, gastos: 0, balance: 0, alumnos: new Set() };
+        }
+        resumenMensual[mes].ingresos += Number(venta.total);
+    });
+
     // Calcular balance final
     Object.values(resumenMensual).forEach((res: any) => {
         res.balance = res.ingresos - res.gastos;
@@ -114,6 +132,13 @@ export default function HistorialPage() {
         return matchesSearch && matchesMes;
     });
 
+    const filteredVentas = ventas.filter(venta => {
+        const mesVenta = getMesFromGasto(venta.fecha_venta);
+        const texto = `${venta.producto} ${venta.comprador ?? ""} ${mesVenta}`.toLowerCase();
+        const matchesMes = !selectedMes || mesVenta === selectedMes;
+        return texto.includes(searchTerm.toLowerCase()) && matchesMes;
+    });
+
     const exportToCsv = () => {
         const headers = ["Tipo", "Concepto", "Mes/Fecha", "Monto"];
         const rowsPagos = filteredPagos.map((pago: any) => [
@@ -122,6 +147,12 @@ export default function HistorialPage() {
             `"${pago.mes_correspondiente}"`,
             `"${pago.monto}€"`
         ]);
+        const rowsVentas = filteredVentas.map((venta) => [
+            "INGRESO MATERIAL",
+            `"${venta.cantidad} x ${venta.producto}${venta.comprador ? ` (${venta.comprador})` : ""}"`,
+            `"${venta.fecha_venta}"`,
+            `"${venta.total}€"`
+        ]);
         const rowsGastos = filteredGastos.map((gasto: any) => [
             "GASTO",
             `"${gasto.descripcion}"`,
@@ -129,7 +160,7 @@ export default function HistorialPage() {
             `"-${gasto.monto}€"`
         ]);
 
-        const csvContent = "\uFEFF" + [headers, ...rowsPagos, ...rowsGastos].map(e => e.join(";")).join("\n");
+        const csvContent = "\uFEFF" + [headers, ...rowsPagos, ...rowsVentas, ...rowsGastos].map(e => e.join(";")).join("\n");
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement("a");
         const url = URL.createObjectURL(blob);
@@ -283,6 +314,36 @@ export default function HistorialPage() {
                             </TableBody>
                         </Table>
                     </div>
+                    {filteredVentas.length > 0 && (
+                        <>
+                            <div className="flex items-center gap-2 border-b border-zinc-900 pb-4 pt-4">
+                                <TrendingUp className="text-emerald-500 h-5 w-5" />
+                                <h3 className="font-bold text-white uppercase tracking-widest text-xs italic">Ingresos por Material</h3>
+                            </div>
+                            <div className="rounded-3xl border border-emerald-900/30 bg-black/50 overflow-hidden shadow-2xl">
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow className="border-zinc-900 hover:bg-transparent bg-zinc-950/80">
+                                            <TableHead className="text-zinc-500 font-bold uppercase text-[9px] tracking-widest py-4">Producto</TableHead>
+                                            <TableHead className="text-zinc-500 font-bold uppercase text-[9px] tracking-widest text-right px-6">Monto</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {filteredVentas.slice(0, 10).map((venta) => (
+                                            <TableRow key={venta.id} className="border-zinc-900 hover:bg-zinc-900/30 transition-all">
+                                                <TableCell className="font-bold text-white uppercase text-[10px] tracking-tighter py-3 pl-6">
+                                                    {venta.cantidad} × {venta.producto}{venta.comprador ? ` · ${venta.comprador}` : ""}
+                                                </TableCell>
+                                                <TableCell className="text-right font-black text-emerald-400 italic pr-6 text-lg">
+                                                    +{venta.total}€
+                                                </TableCell>
+                                            </TableRow>
+                                        ))}
+                                    </TableBody>
+                                </Table>
+                            </div>
+                        </>
+                    )}
                 </div>
 
                 {/* Tabla de Gastos */}

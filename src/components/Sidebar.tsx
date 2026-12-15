@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, History, Users, ShieldCheck, LogOut, Menu, X, TrendingUp, Contact, BookOpen } from "lucide-react";
+import { LayoutDashboard, History, Users, ShieldCheck, LogOut, Menu, X, TrendingUp, Contact, BookOpen, Package } from "lucide-react";
 import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 
@@ -10,6 +10,7 @@ const menuItems = [
     { name: "Dashboard", href: "/", icon: LayoutDashboard },
     { name: "Equipo", href: "/equipo", icon: Users },
     { name: "Gastos", href: "/gastos", icon: TrendingUp },
+    { name: "Material", href: "/material", icon: Package },
     { name: "Agenda", href: "/agenda", icon: Contact },
     { name: "Historial", href: "/historial", icon: History },
     { name: "Wiki", href: "/wiki", icon: BookOpen },

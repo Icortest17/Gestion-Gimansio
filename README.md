@@ -11,6 +11,7 @@ Aplicación de gestión económica del gimnasio Indesport (Next.js 16 + Supabase
 | `/gastos` | Gastos del mes, gastos fijos recurrentes y exportación CSV. |
 | `/agenda` | Agenda histórica de contactos (se sincroniza sola con los alumnos). |
 | `/historial` | Evolución mensual ingresos vs gastos y beneficio neto. |
+| `/material` | Venta de material (guantes, vendas, bucales…) con precio editable por producto y por venta. Suma a los ingresos del mes, no a los sueldos. |
 | `/wiki` | Wiki de disciplinas con fichas técnicas (incluye **Taekwondo ITF**). |
 | `/login` | Acceso protegido con usuario y contraseña. |
 
@@ -27,7 +28,7 @@ Aplicación de gestión económica del gimnasio Indesport (Next.js 16 + Supabase
 
 Las fichas viven en `src/lib/disciplinas-catalogo.ts`. Si una disciplina del catálogo no existe en la tabla
 `disciplinas`, la app la crea automáticamente la primera vez que se abre (una sola vez por navegador).
-La base de datos se crea con `supabase/migrations/20261214_esquema_completo.sql` (tablas, Taekwondo ITF y seguridad RLS).
+La base de datos se crea con `supabase/migrations/20261214_esquema_completo.sql` (tablas, Taekwondo ITF y seguridad RLS). La venta de material necesita además `supabase/migrations/20261216_material.sql`.
 
 ## Desarrollo
 

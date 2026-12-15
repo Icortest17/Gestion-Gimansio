@@ -10,8 +10,10 @@ const TABLAS_PERMITIDAS = new Set([
     "gastos",
     "gastos_fijos",
     "perfiles_alumnos",
+    "productos_material",
     "registro_automatizacion",
     "registro_pagos",
+    "ventas_material",
 ]);
 
 /** Cabeceras de PostgREST que se reenvían tal cual. */

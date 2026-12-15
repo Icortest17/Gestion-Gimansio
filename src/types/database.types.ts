@@ -134,6 +134,64 @@ export type Database = {
         }
         Relationships: []
       }
+      productos_material: {
+        Row: {
+          activo: boolean
+          created_at: string
+          id: string
+          nombre: string
+          precio: number
+        }
+        Insert: {
+          activo?: boolean
+          created_at?: string
+          id?: string
+          nombre: string
+          precio?: number
+        }
+        Update: {
+          activo?: boolean
+          created_at?: string
+          id?: string
+          nombre?: string
+          precio?: number
+        }
+        Relationships: []
+      }
+      ventas_material: {
+        Row: {
+          cantidad: number
+          comprador: string | null
+          created_at: string
+          fecha_venta: string
+          id: string
+          precio_unitario: number
+          producto: string
+          producto_id: string | null
+          total: number
+        }
+        Insert: {
+          cantidad?: number
+          comprador?: string | null
+          created_at?: string
+          fecha_venta?: string
+          id?: string
+          precio_unitario: number
+          producto: string
+          producto_id?: string | null
+        }
+        Update: {
+          cantidad?: number
+          comprador?: string | null
+          created_at?: string
+          fecha_venta?: string
+          id?: string
+          precio_unitario?: number
+          producto?: string
+          producto_id?: string | null
+        }
+        Relationships: []
+      }
       perfiles_alumnos: {
         Row: {
           disciplina: string

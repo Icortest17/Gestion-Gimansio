@@ -15,11 +15,15 @@ interface KpiStatsProps {
     alumnos: Alumno[];
     pagos: Pago[];
     gastos: Gasto[];
+    /** Importes de las ventas de material del mes (suman a ingresos, no a sueldos) */
+    ventasMaterial?: { total: number }[];
 }
 
-export function KpiStats({ alumnos, pagos, gastos }: KpiStatsProps) {
-    // 1. Recaudación Total (Ingresos)
-    const recaudacionTotal = pagos.reduce((acc, p) => acc + (p.monto ?? 0), 0);
+export function KpiStats({ alumnos, pagos, gastos, ventasMaterial = [] }: KpiStatsProps) {
+    // 1. Recaudación Total (Ingresos): cuotas + venta de material
+    const totalCuotas = pagos.reduce((acc, p) => acc + (p.monto ?? 0), 0);
+    const totalMaterial = ventasMaterial.reduce((acc, v) => acc + Number(v.total ?? 0), 0);
+    const recaudacionTotal = totalCuotas + totalMaterial;
 
     // 2. Gastos Totales
     const gastosTotales = gastos.reduce((acc, g) => acc + (g.monto ?? 0), 0);
@@ -33,7 +37,9 @@ export function KpiStats({ alumnos, pagos, gastos }: KpiStatsProps) {
             title: "Recaudación Total",
             value: `${recaudacionTotal.toLocaleString("es-ES")}€`,
             icon: TrendingUp,
-            description: "Ingresos brutos del mes",
+            description: totalMaterial > 0
+                ? `Cuotas ${totalCuotas.toLocaleString("es-ES")}€ · Material ${totalMaterial.toLocaleString("es-ES")}€`
+                : "Ingresos brutos del mes",
             iconColor: "text-emerald-500",
             bgClass: "bg-emerald-500/5 border-emerald-500/10",
         },

@@ -47,6 +47,7 @@ export default function Home() {
   const [pagosMesActual, setPagosMesActual] = useState<Pago[]>([]);
   const [gastosMesActual, setGastosMesActual] = useState<Gasto[]>([]);
   const [disciplinas, setDisciplinas] = useState<{ id: string, nombre: string }[]>([]);
+  const [ventasMaterialMes, setVentasMaterialMes] = useState<{ total: number }[]>([]);
   const [loading, setLoading] = useState(true);
   const [processingPago, setProcessingPago] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -128,6 +129,14 @@ export default function Home() {
       if (!gsError) {
         setGastosMesActual(gastosData || []);
       }
+
+      // Ventas de material del mes (si la tabla aún no existe, se ignora)
+      const { data: ventasData, error: vmError } = await supabase
+        .from("ventas_material")
+        .select("total")
+        .gte("fecha_venta", startOfMonth)
+        .lte("fecha_venta", endOfMonth);
+      setVentasMaterialMes(vmError ? [] : (ventasData || []));
 
       // 6. Sincronizar con Agenda en segundo plano (no bloquea la carga de la tabla)
       void syncWithAgenda(alumnosData || []);
@@ -395,6 +404,7 @@ export default function Home() {
         alumnos={alumnos}
         pagos={pagosMesActual}
         gastos={gastosMesActual}
+        ventasMaterial={ventasMaterialMes}
       />
 
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 bg-zinc-950/50 p-6 rounded-2xl border border-zinc-900 border-dashed">
