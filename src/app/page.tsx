@@ -283,11 +283,21 @@ export default function Home() {
       });
 
       // 2. Preparar los contactos para Upsert
-      const contactsToSync = alumnos.map(a => ({
-        nombre_completo: a.nombre_completo,
-        telefono: a.telefono,
-        fecha_ultimo_pago: lastPaymentMap[a.id] || null
-      }));
+      // Un contacto por nombre: un alumno reincorporado tiene varias fichas y el upsert
+      // falla si recibe el mismo nombre dos veces. Se queda el último pago y el teléfono más reciente.
+      const porNombre = new Map<string, { nombre_completo: string; telefono: string | null; fecha_ultimo_pago: string | null }>();
+      for (const a of alumnos) {
+        const pago = lastPaymentMap[a.id] || null;
+        const previo = porNombre.get(a.nombre_completo);
+        if (!previo) {
+          porNombre.set(a.nombre_completo, { nombre_completo: a.nombre_completo, telefono: a.telefono, fecha_ultimo_pago: pago });
+          continue;
+        }
+        const esMasReciente = !!pago && (!previo.fecha_ultimo_pago || pago > previo.fecha_ultimo_pago);
+        if (esMasReciente) previo.fecha_ultimo_pago = pago;
+        if (a.telefono && (esMasReciente || !previo.telefono)) previo.telefono = a.telefono;
+      }
+      const contactsToSync = Array.from(porNombre.values());
 
       if (contactsToSync.length > 0) {
         await supabase
