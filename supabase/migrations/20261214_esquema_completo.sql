@@ -44,6 +44,8 @@ create table if not exists public.registro_pagos (
 );
 create index if not exists registro_pagos_mes_idx    on public.registro_pagos (mes_correspondiente);
 create index if not exists registro_pagos_alumno_idx on public.registro_pagos (alumno_id);
+-- Un único cobro por alumno y mes (evita cobros duplicados)
+create unique index if not exists registro_pagos_alumno_mes_key on public.registro_pagos (alumno_id, mes_correspondiente);
 
 create table if not exists public.gastos_fijos (
   id           uuid primary key default gen_random_uuid(),

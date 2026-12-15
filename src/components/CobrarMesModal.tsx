@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Loader2, CreditCard } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,21 @@ export function CobrarMesModal({ alumno, mesActualPorDefecto, onPagoCompletado, 
     const [open, setOpen] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [mesSeleccionado, setMesSeleccionado] = useState(mesActualPorDefecto);
+    const [mesesPagados, setMesesPagados] = useState<string[]>([]);
+    const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+    // Al abrir, cargar los meses que este alumno ya tiene pagados
+    useEffect(() => {
+        if (!open) return;
+        setErrorMsg(null);
+        supabase
+            .from("registro_pagos")
+            .select("mes_correspondiente")
+            .eq("alumno_id", alumno.id)
+            .then(({ data }) => setMesesPagados((data || []).map(p => p.mes_correspondiente)));
+    }, [open, alumno.id]);
+
+    const yaPagado = mesesPagados.includes(mesSeleccionado);
 
     // Generar últimos 3 meses y próximos 3 meses dinámicamente
     const meses = [
@@ -50,9 +65,23 @@ export function CobrarMesModal({ alumno, mesActualPorDefecto, onPagoCompletado, 
 
     const handleRegistrarPago = async (e: React.FormEvent) => {
         e.preventDefault();
+        setErrorMsg(null);
         setIsSubmitting(true);
 
         try {
+            // Comprobación en el momento: evita cobros duplicados aunque otra pestaña lo haya registrado
+            const { data: existente } = await supabase
+                .from("registro_pagos")
+                .select("id")
+                .eq("alumno_id", alumno.id)
+                .eq("mes_correspondiente", mesSeleccionado)
+                .limit(1);
+            if (existente && existente.length > 0) {
+                setErrorMsg(`${mesSeleccionado} ya está cobrado para este alumno.`);
+                setMesesPagados(prev => [...prev, mesSeleccionado]);
+                return;
+            }
+
             const { error } = await supabase
                 .from("registro_pagos")
                 .insert([{
@@ -62,7 +91,14 @@ export function CobrarMesModal({ alumno, mesActualPorDefecto, onPagoCompletado, 
                     fecha_pago: new Date().toISOString().split('T')[0]
                 }]);
 
-            if (error) throw error;
+            if (error) {
+                // 23505 = violación del índice único (alumno + mes) en la base de datos
+                if (error.code === "23505") {
+                    setErrorMsg(`${mesSeleccionado} ya está cobrado para este alumno.`);
+                    return;
+                }
+                throw error;
+            }
 
             setOpen(false);
             onPagoCompletado(); // Esto recargará los datos del dashboard
@@ -111,16 +147,22 @@ export function CobrarMesModal({ alumno, mesActualPorDefecto, onPagoCompletado, 
                             <SelectContent className="bg-zinc-950 border-zinc-900 text-white">
                                 {mesesDisponibles.map(mes => (
                                     <SelectItem key={mes} value={mes} className="focus:bg-zinc-900 focus:text-white cursor-pointer py-3">
-                                        {mes} {mes === mesActualPorDefecto && "(Actual)"}
+                                        {mes} {mes === mesActualPorDefecto && "(Actual)"} {mesesPagados.includes(mes) && "· Pagado ✓"}
                                     </SelectItem>
                                 ))}
                             </SelectContent>
                         </Select>
                     </div>
 
+                    {(errorMsg || yaPagado) && (
+                        <p className="text-sm text-amber-400 bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-3">
+                            {errorMsg || `${mesSeleccionado} ya está cobrado para este alumno. Elige otro mes.`}
+                        </p>
+                    )}
+
                     <Button
                         type="submit"
-                        disabled={isSubmitting}
+                        disabled={isSubmitting || yaPagado}
                         className="w-full bg-emerald-600 hover:bg-emerald-700 text-white h-14 rounded-2xl font-black uppercase text-xs tracking-widest shadow-xl shadow-emerald-500/20 transition-all mt-4"
                     >
                         {isSubmitting ? (
