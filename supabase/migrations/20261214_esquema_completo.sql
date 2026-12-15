@@ -15,9 +15,10 @@ create unique index if not exists disciplinas_nombre_key on public.disciplinas (
 create table if not exists public.entrenadores (
   id                   uuid primary key default gen_random_uuid(),
   nombre               text not null,
-  porcentaje_comision  numeric default 0 check (porcentaje_comision between 0 and 100),
+  porcentaje_comision  numeric default 50 check (porcentaje_comision between 0 and 100),
   fecha_alta           timestamptz default now()
 );
+alter table public.entrenadores alter column porcentaje_comision set default 50;  -- comisión estándar: 50 %
 
 create table if not exists public.perfiles_alumnos (
   id                   uuid primary key default gen_random_uuid(),

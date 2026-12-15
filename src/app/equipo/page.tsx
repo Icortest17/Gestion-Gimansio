@@ -35,7 +35,7 @@ export default function EquipoPage() {
 
     // Form Entrenadores
     const [newNombre, setNewNombre] = useState("");
-    const [newComision, setNewComision] = useState("0");
+    const [newComision, setNewComision] = useState("50"); // Comisión estándar del centro: 50 %
     const [isSubmitting, setIsSubmitting] = useState(false);
 
     // Form Disciplinas
@@ -119,7 +119,7 @@ export default function EquipoPage() {
 
         if (!error) {
             setNewNombre("");
-            setNewComision("0");
+            setNewComision("50");
             loadData();
         }
         setIsSubmitting(false);
